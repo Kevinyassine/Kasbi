@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+<title>Kasbi — كسبي</title>
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Kasbi" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="theme-color" content="#14120F" />
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23E8590C'/%3E%3Cstop offset='1' stop-color='%23F2A33D'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='180' height='180' rx='40' fill='url(%23g)'/%3E%3Ctext x='90' y='122' font-size='92' font-family='Arial' font-weight='900' fill='white' text-anchor='middle'%3EK%3C/text%3E%3C/svg%3E" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; overscroll-behavior-y: none; }
+  body { font-family: 'Tajawal', sans-serif; }
+  input, select, button { font-family: 'Tajawal', sans-serif; }
+  button { cursor: pointer; -webkit-appearance: none; }
+  input::placeholder { opacity: .8; }
+  #root { min-height: 100vh; background: #F3F0E8; display: flex; align-items: center; justify-content: center; color: #221F1A; font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="root">...كيتحمّل، خاصك تكون مرتبط بالأنترنيت أول مرة</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+  window.addEventListener('error', function (e) {
+    var root = document.getElementById('root');
+    if (root && !root.dataset.loaded) {
+      root.innerHTML = '<div style="padding:24px;text-align:center;direction:rtl;">⚠️ ماقدرش يتحمل الأطبيق.<br/>تأكد بلي راك مرتبط بالأنترنيت وعاود جرب.<br/><span style="font-size:11px;opacity:.7">' + (e.message || '') + '</span></div>';
+    }
+  });
+</script>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useMemo, useRef } = React;
+
+const LANGS = ["ar", "es", "en", "fr"];
+const LOCALES = { ar: "ar-MA", es: "es-ES", en: "en-US", fr: "fr-FR" };
+const CURRENCIES = { MAD: { symbol: "DH" }, EUR: { symbol: "€" }, USD: { symbol: "$" }, GBP: { symbol: "£" } };
+const LANG_LABELS = { ar: "الدارجة", es: "Español", en: "English", fr: "Français" };
+const CURRENCY_MAP = { ar: "MAD", es: "EUR", en: "USD", fr: "EUR" };
+
+const THEME = {
+  light: { bg: "#F3F0E8", card: "#FFFFFF", card2: "#FAF8F2", ink: "#221F1A", muted: "#8B8272", border: "#E6E0D2", shadow: "0 1px 2px rgba(30,25,15,.06), 0 6px 16px rgba(30,25,15,.05)" },
+  dark: { bg: "#14120F", card: "#1E1B16", card2: "#25211B", ink: "#F3EFE6", muted: "#9A9080", border: "#2E2A22", shadow: "0 1px 2px rgba(0,0,0,.4), 0 8px 20px rgba(0,0,0,.35)" },
+};
+const GOLD = "#E8590C", GOLD_SOFT = "#E8590C1f";
+const TEAL = "#1E8A78", TEAL_SOFT = "#1E8A781f";
+const RED = "#E0483F", RED_SOFT = "#E0483F1f";
+const VIOLET = "#7C6AE8", VIOLET_SOFT = "#7C6AE81f";
+
+const T = {
+  ar: {
+    appName: "كسبي", tagline: "قيّد خدمتك، شوف كسبك",
+    tabHome: "الرئيسية", tabAdd: "إضافة", tabRecords: "السجل", tabSettings: "الإعدادات",
+    language: "اللغة", currency: "العملة", darkMode: "الوضع الليلي",
+    jobsTitle: "الخدمات", jobNamePh: "سمية الخدمة", addJob: "زيد خدمة", defaultJobName: "الخدمة الرئيسية", selectJob: "الخدمة",
+    dayRate: "ثمن النهار", hourRate: "ثمن الساعة",
+    daysWorked: "نهار", hoursWorked: "ساعة",
+    dayFullBtn: "نهار كامل", halfDayBtn: "نص نهار", hoursBtn: "بالساعة",
+    hoursModeManual: "عدد الساعات", hoursModeRange: "من - لـ", startTimeLabel: "من", endTimeLabel: "لـ",
+    hoursPh: "عدد الساعات", addBtn: "زيد للسجل", errHours: "دخل عدد الساعات", errRange: "دخل وقت صحيح",
+    notePh: "ملاحظة (اختياري)", locationPh: "فين خدمتي (اختياري)",
+    paidLabel: "خلصت", unpaidLabel: "باقي ليا", markPaid: "تخلصت",
+    recordTitle: "سجل الشهر", emptyRecord: "مازال ما زدتي حتى خدمة فهاد الشهر",
+    entryDayLabel: "نهار كامل", entryHoursLabel: "ساعة",
+    filterAll: "الكل", filterDays: "أيام", filterHalf: "نص نهار", filterHours: "ساعات",
+    chartTitle: "الكسب", chartMode6m: "6 شهور", chartModeYear: "السنة", yearTotal: "مجموع السنة",
+    exportTitle: "صدّر السجل", exportExcel: "Excel", exportPrint: "طباعة / PDF",
+    reminderTitle: "تذكير يومي", reminderDesc: "ذكّرني نهارياً باش نزيد خدمتي",
+    reminderOn: "مفعّل", reminderOff: "مطفي",
+    grossLabel: "الخام", netLabel: "الصافي",
+    expensesTitle: "المصاريف", expenseAmountPh: "المبلغ", expenseNotePh: "على شنو", addExpense: "زيد", emptyExpenses: "ماكاين حتى مصروف",
+    goalTitle: "الهدف الشهري", goalPh: "مثلا 4000", goalRemaining: "باقي", goalReached: "وصلتي للهدف! 🎉",
+    vsUp: "زايد", vsDown: "ناقص", vsSame: "بحال", vsPrev: "الشهر لي فات",
+    avgDay: "متوسط النهار", avgHour: "متوسط الساعة",
+    backupTitle: "نسخة احتياطية", backupExport: "صدّر جميع البيانات", backupImport: "استرجع من ملف",
+    debtsTitle: "الديون (باقي ليا)", debtsEmpty: "ماكاين حتى دين، مزيان!", totalDebt: "مجموع الديون",
+    archiveTitle: "أرشيف الشهور", archiveEmpty: "ماكاين حتى شهر قديم بعد",
+    searchPh: "قلب بالمكان، الملاحظة أو الخدمة...", searchTitle: "نتائج البحث", noResults: "ما لقيت والو",
+    pinTitle: "قفل الأطبيق", pinSetBtn: "حط قفل", pinRemoveBtn: "حيد القفل", pinEnterTitle: "دخل الكود باش تدخل",
+    pinWrong: "الكود غلط، عاود", pinPh: "كود جديد ديال 4 أرقام", pinConfirmPh: "عاود الكود", pinMismatch: "الكودات ماشي بحال بحال",
+    loading: "...كيتحمّل", offlineNote: "هاد النسخة كتخزن غير فهاتفك، ماشي فالسحابة",
+  },
+  es: {
+    appName: "Kasbi", tagline: "Registra tu trabajo, mira tus ganancias",
+    tabHome: "Inicio", tabAdd: "Añadir", tabRecords: "Registro", tabSettings: "Ajustes",
+    language: "Idioma", currency: "Moneda", darkMode: "Modo oscuro",
+    jobsTitle: "Trabajos", jobNamePh: "Nombre del trabajo", addJob: "Añadir", defaultJobName: "Trabajo principal", selectJob: "Trabajo",
+    dayRate: "Tarifa diaria", hourRate: "Tarifa por hora",
+    daysWorked: "días", hoursWorked: "horas",
+    dayFullBtn: "Día completo", halfDayBtn: "Medio día", hoursBtn: "Por horas",
+    hoursModeManual: "Nº de horas", hoursModeRange: "De - a", startTimeLabel: "Desde", endTimeLabel: "Hasta",
+    hoursPh: "Número de horas", addBtn: "Añadir al registro", errHours: "Introduce las horas", errRange: "Introduce una hora válida",
+    notePh: "Nota (opcional)", locationPh: "Lugar de trabajo (opcional)",
+    paidLabel: "Cobrado", unpaidLabel: "Pendiente", markPaid: "Marcar cobrado",
+    recordTitle: "Registro del mes", emptyRecord: "Todavía no has añadido trabajo este mes",
+    entryDayLabel: "Día completo", entryHoursLabel: "horas",
+    filterAll: "Todo", filterDays: "Días", filterHalf: "Medio día", filterHours: "Horas",
+    chartTitle: "Ingresos", chartMode6m: "6 meses", chartModeYear: "Año", yearTotal: "Total del año",
+    exportTitle: "Exportar registro", exportExcel: "Excel", exportPrint: "Imprimir / PDF",
+    reminderTitle: "Recordatorio diario", reminderDesc: "Recordarme registrar mi trabajo cada día",
+    reminderOn: "Activado", reminderOff: "Desactivado",
+    grossLabel: "Bruto", netLabel: "Neto",
+    expensesTitle: "Gastos", expenseAmountPh: "Importe", expenseNotePh: "Motivo", addExpense: "Añadir", emptyExpenses: "Sin gastos",
+    goalTitle: "Meta mensual", goalPh: "ej. 4000", goalRemaining: "Faltan", goalReached: "¡Meta alcanzada! 🎉",
+    vsUp: "más", vsDown: "menos", vsSame: "igual", vsPrev: "que el mes pasado",
+    avgDay: "Promedio/día", avgHour: "Promedio/hora",
+    backupTitle: "Copia de seguridad", backupExport: "Exportar todo", backupImport: "Restaurar archivo",
+    debtsTitle: "Pendientes de cobro", debtsEmpty: "¡Sin pendientes!", totalDebt: "Total pendiente",
+    archiveTitle: "Archivo de meses", archiveEmpty: "No hay meses anteriores",
+    searchPh: "Buscar por lugar, nota o trabajo...", searchTitle: "Resultados", noResults: "Sin resultados",
+    pinTitle: "Bloqueo de la app", pinSetBtn: "Activar bloqueo", pinRemoveBtn: "Quitar bloqueo", pinEnterTitle: "Introduce el código",
+    pinWrong: "Código incorrecto", pinPh: "Código nuevo de 4 dígitos", pinConfirmPh: "Repite el código", pinMismatch: "Los códigos no coinciden",
+    loading: "Cargando...", offlineNote: "Esta versión guarda los datos solo en tu teléfono, no en la nube",
+  },
+  en: {
+    appName: "Kasbi", tagline: "Log your work, track your earnings",
+    tabHome: "Home", tabAdd: "Add", tabRecords: "Records", tabSettings: "Settings",
+    language: "Language", currency: "Currency", darkMode: "Dark mode",
+    jobsTitle: "Jobs", jobNamePh: "Job name", addJob: "Add", defaultJobName: "Main job", selectJob: "Job",
+    dayRate: "Day rate", hourRate: "Hourly rate",
+    daysWorked: "days", hoursWorked: "hours",
+    dayFullBtn: "Full day", halfDayBtn: "Half day", hoursBtn: "By the hour",
+    hoursModeManual: "Hours count", hoursModeRange: "Start - end", startTimeLabel: "Start", endTimeLabel: "End",
+    hoursPh: "Number of hours", addBtn: "Add to record", errHours: "Enter the hours", errRange: "Enter a valid time range",
+    notePh: "Note (optional)", locationPh: "Work location (optional)",
+    paidLabel: "Paid", unpaidLabel: "Pending", markPaid: "Mark paid",
+    recordTitle: "This month's record", emptyRecord: "No work logged this month yet",
+    entryDayLabel: "Full day", entryHoursLabel: "hours",
+    filterAll: "All", filterDays: "Days", filterHalf: "Half day", filterHours: "Hours",
+    chartTitle: "Earnings", chartMode6m: "6 months", chartModeYear: "Year", yearTotal: "Year total",
+    exportTitle: "Export record", exportExcel: "Excel", exportPrint: "Print / PDF",
+    reminderTitle: "Daily reminder", reminderDesc: "Remind me to log my work every day",
+    reminderOn: "On", reminderOff: "Off",
+    grossLabel: "Gross", netLabel: "Net",
+    expensesTitle: "Expenses", expenseAmountPh: "Amount", expenseNotePh: "Reason", addExpense: "Add", emptyExpenses: "No expenses",
+    goalTitle: "Monthly goal", goalPh: "e.g. 4000", goalRemaining: "Remaining", goalReached: "Goal reached! 🎉",
+    vsUp: "up", vsDown: "down", vsSame: "same", vsPrev: "vs last month",
+    avgDay: "Avg/day", avgHour: "Avg/hour",
+    backupTitle: "Backup", backupExport: "Export all data", backupImport: "Restore from file",
+    debtsTitle: "Pending payments", debtsEmpty: "Nothing pending!", totalDebt: "Total pending",
+    archiveTitle: "Month archive", archiveEmpty: "No past months yet",
+    searchPh: "Search by location, note or job...", searchTitle: "Search results", noResults: "No results",
+    pinTitle: "App lock", pinSetBtn: "Enable lock", pinRemoveBtn: "Remove lock", pinEnterTitle: "Enter your code",
+    pinWrong: "Wrong code", pinPh: "New 4-digit code", pinConfirmPh: "Repeat code", pinMismatch: "Codes don't match",
+    loading: "Loading...", offlineNote: "This version stores data only on your phone, not in the cloud",
+  },
+  fr: {
+    appName: "Kasbi", tagline: "Note ton travail, suis tes gains",
+    tabHome: "Accueil", tabAdd: "Ajouter", tabRecords: "Registre", tabSettings: "Réglages",
+    language: "Langue", currency: "Devise", darkMode: "Mode sombre",
+    jobsTitle: "Emplois", jobNamePh: "Nom du travail", addJob: "Ajouter", defaultJobName: "Travail principal", selectJob: "Travail",
+    dayRate: "Tarif jour", hourRate: "Tarif horaire",
+    daysWorked: "jours", hoursWorked: "heures",
+    dayFullBtn: "Journée complète", halfDayBtn: "Demi-journée", hoursBtn: "À l'heure",
+    hoursModeManual: "Nombre d'heures", hoursModeRange: "De - à", startTimeLabel: "Début", endTimeLabel: "Fin",
+    hoursPh: "Nombre d'heures", addBtn: "Ajouter au registre", errHours: "Entrez les heures", errRange: "Entrez un horaire valide",
+    notePh: "Note (facultatif)", locationPh: "Lieu de travail (facultatif)",
+    paidLabel: "Payé", unpaidLabel: "En attente", markPaid: "Marquer payé",
+    recordTitle: "Registre du mois", emptyRecord: "Aucun travail enregistré ce mois-ci",
+    entryDayLabel: "Journée complète", entryHoursLabel: "heures",
+    filterAll: "Tout", filterDays: "Jours", filterHalf: "Demi-journée", filterHours: "Heures",
+    chartTitle: "Gains", chartMode6m: "6 mois", chartModeYear: "Année", yearTotal: "Total de l'année",
+    exportTitle: "Exporter le registre", exportExcel: "Excel", exportPrint: "Imprimer / PDF",
+    reminderTitle: "Rappel quotidien", reminderDesc: "Me rappeler de noter mon travail chaque jour",
+    reminderOn: "Activé", reminderOff: "Désactivé",
+    grossLabel: "Brut", netLabel: "Net",
+    expensesTitle: "Dépenses", expenseAmountPh: "Montant", expenseNotePh: "Motif", addExpense: "Ajouter", emptyExpenses: "Aucune dépense",
+    goalTitle: "Objectif mensuel", goalPh: "ex. 4000", goalRemaining: "Restant", goalReached: "Objectif atteint ! 🎉",
+    vsUp: "de plus", vsDown: "de moins", vsSame: "pareil", vsPrev: "que le mois dernier",
+    avgDay: "Moy./jour", avgHour: "Moy./heure",
+    backupTitle: "Sauvegarde", backupExport: "Exporter tout", backupImport: "Restaurer un fichier",
+    debtsTitle: "Paiements en attente", debtsEmpty: "Rien en attente !", totalDebt: "Total en attente",
+    archiveTitle: "Archive des mois", archiveEmpty: "Aucun mois précédent",
+    searchPh: "Rechercher par lieu, note ou travail...", searchTitle: "Résultats", noResults: "Aucun résultat",
+    pinTitle: "Verrouillage", pinSetBtn: "Activer le verrouillage", pinRemoveBtn: "Retirer le verrouillage", pinEnterTitle: "Entrez votre code",
+    pinWrong: "Code incorrect", pinPh: "Nouveau code à 4 chiffres", pinConfirmPh: "Répétez le code", pinMismatch: "Les codes ne correspondent pas",
+    loading: "Chargement...", offlineNote: "Cette version enregistre les données uniquement sur votre téléphone",
+  },
+};
+
+function todayISO() {
+  const d = new Date();
+  const off = d.getTimezoneOffset();
+  return new Date(d.getTime() - off * 60000).toISOString().slice(0, 10);
+}
+function fmt(n) { return new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(n || 0); }
+function monthKey(y, m) { return `${y}-${String(m + 1).padStart(2, "0")}`; }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function timeToMin(str) { const [h, m] = str.split(":").map(Number); return h * 60 + m; }
+
+function SimpleBarChart({ data, muted, symbol }) {
+  const max = Math.max(1, ...data.map((d) => d.total));
+  return (
+    <div style={{ display: "flex", alignItems: "flex-end", gap: 6, height: 150, padding: "14px 2px 0" }}>
+      {data.map((d, i) => (
+        <div key={i} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", height: "100%" }}>
+          <div style={{ fontSize: 9, color: muted, marginBottom: 4, fontWeight: 700, whiteSpace: "nowrap" }}>{d.total > 0 ? fmt(d.total) : ""}</div>
+          <div style={{ width: "68%", minHeight: 3, height: `${Math.max(3, (d.total / max) * 100)}%`, background: `linear-gradient(180deg, #F2A33D, ${GOLD})`, borderRadius: "7px 7px 3px 3px", transition: "height .3s" }} />
+          <div style={{ fontSize: 10, color: muted, marginTop: 6, textTransform: "capitalize" }}>{d.label}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Kasbi() {
+  const [jobs, setJobs] = useState([{ id: "default", name: null, dayRate: 100, hourRate: 15 }]);
+  const [entries, setEntries] = useState([]);
+  const [expenses, setExpenses] = useState([]);
+  const [goal, setGoal] = useState(0);
+  const [lang, setLang] = useState("ar");
+  const [currency, setCurrency] = useState("MAD");
+  const [currencyManual, setCurrencyManual] = useState(false);
+  const [reminderOn, setReminderOn] = useState(false);
+  const [theme, setTheme] = useState("light");
+  const [pin, setPin] = useState(null);
+  const [unlocked, setUnlocked] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [tab, setTab] = useState("home");
+
+  const [selectedJobId, setSelectedJobId] = useState("default");
+  const [type, setType] = useState("day");
+  const [hoursMode, setHoursMode] = useState("manual");
+  const [date, setDate] = useState(todayISO());
+  const [hours, setHours] = useState("");
+  const [startTime, setStartTime] = useState("08:00");
+  const [endTime, setEndTime] = useState("17:00");
+  const [note, setNote] = useState("");
+  const [location, setLocation] = useState("");
+  const [paid, setPaid] = useState(true);
+  const [error, setError] = useState("");
+
+  const [expDate, setExpDate] = useState(todayISO());
+  const [expAmount, setExpAmount] = useState("");
+  const [expNote, setExpNote] = useState("");
+
+  const [newJobName, setNewJobName] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [query, setQuery] = useState("");
+  const [chartMode, setChartMode] = useState("sixm");
+  const [toast, setToast] = useState("");
+  const [pinEntry, setPinEntry] = useState("");
+  const [pinNew, setPinNew] = useState("");
+  const [pinConfirm, setPinConfirm] = useState("");
+  const [pinError, setPinError] = useState("");
+  const fileInputRef = useRef(null);
+
+  const [cursor, setCursor] = useState(() => {
+    const d = new Date();
+    return { y: d.getFullYear(), m: d.getMonth() };
+  });
+
+  const t = T[lang];
+  const dir = lang === "ar" ? "rtl" : "ltr";
+  const locale = LOCALES[lang];
+  const curSymbol = CURRENCIES[currency].symbol;
+  const C = THEME[theme];
+  const jobName = (j) => (j.name ? j.name : t.defaultJobName);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("kasbi-data");
+      if (raw) {
+        const p = JSON.parse(raw);
+        let js = p.jobs, es = p.entries || [];
+        if (!js || js.length === 0) {
+          js = [{ id: "default", name: null, dayRate: p.rates?.day ?? 100, hourRate: p.rates?.hour ?? 15 }];
+          es = es.map((e) => ({ ...e, jobId: "default", jobName: null }));
+        }
+        setJobs(js); setEntries(es); setExpenses(p.expenses || []); setGoal(p.goal || 0);
+        if (p.lang) setLang(p.lang);
+        if (p.currency) setCurrency(p.currency);
+        if (p.currencyManual) setCurrencyManual(p.currencyManual);
+        if (p.reminderOn) setReminderOn(p.reminderOn);
+        if (p.theme) setTheme(p.theme);
+        if (p.pin) setPin(p.pin);
+        if (js[0]) setSelectedJobId(js[0].id);
+      }
+    } catch (e) { console.error(e); }
+    setLoaded(true);
+  }, []);
+
+  const persist = (patch) => {
+    const next = {
+      jobs: patch.jobs ?? jobs, entries: patch.entries ?? entries, expenses: patch.expenses ?? expenses,
+      goal: patch.goal ?? goal, lang: patch.lang ?? lang, currency: patch.currency ?? currency,
+      currencyManual: patch.currencyManual ?? currencyManual, reminderOn: patch.reminderOn ?? reminderOn,
+      theme: patch.theme ?? theme, pin: patch.pin !== undefined ? patch.pin : pin,
+    };
+    try { localStorage.setItem("kasbi-data", JSON.stringify(next)); } catch (e) { console.error(e); }
+  };
+
+  const updateLang = (l) => {
+    setLang(l);
+    if (!currencyManual) { setCurrency(CURRENCY_MAP[l]); persist({ lang: l, currency: CURRENCY_MAP[l] }); }
+    else persist({ lang: l });
+  };
+  const updateCurrency = (c) => { setCurrency(c); setCurrencyManual(true); persist({ currency: c, currencyManual: true }); };
+  const updateTheme = (th) => { setTheme(th); persist({ theme: th }); };
+  const updateGoal = (g) => { setGoal(g); persist({ goal: g }); };
+  const toggleReminder = () => {
+    const next = !reminderOn; setReminderOn(next); persist({ reminderOn: next });
+    if (next && "Notification" in window && Notification.permission === "default") Notification.requestPermission();
+  };
+
+  useEffect(() => {
+    if (!loaded || !reminderOn) return;
+    const has = entries.some((e) => e.date === todayISO());
+    setToast(has ? "" : t.reminderDesc);
+  }, [loaded, reminderOn, entries, lang]);
+
+  const pressKey = (d) => {
+    if (pinError) setPinError("");
+    const next = (pinEntry + d).slice(0, 4);
+    setPinEntry(next);
+    if (next.length === 4) {
+      if (next === pin) { setUnlocked(true); setPinEntry(""); }
+      else { setPinError(t.pinWrong); setTimeout(() => setPinEntry(""), 350); }
+    }
+  };
+  const backspaceKey = () => setPinEntry((p) => p.slice(0, -1));
+  const setNewPin = () => {
+    if (pinNew.length !== 4 || pinConfirm.length !== 4) return;
+    if (pinNew !== pinConfirm) { setPinError(t.pinMismatch); return; }
+    setPin(pinNew); persist({ pin: pinNew }); setPinNew(""); setPinConfirm(""); setPinError("");
+  };
+  const removePin = () => { setPin(null); persist({ pin: null }); setUnlocked(false); };
+
+  const addJob = () => {
+    if (!newJobName.trim()) return;
+    const job = { id: uid(), name: newJobName.trim(), dayRate: 100, hourRate: 15 };
+    const next = [...jobs, job]; setJobs(next); persist({ jobs: next }); setNewJobName("");
+  };
+  const updateJob = (id, patch) => {
+    const next = jobs.map((j) => (j.id === id ? { ...j, ...patch } : j));
+    setJobs(next); persist({ jobs: next });
+  };
+  const deleteJob = (id) => {
+    if (jobs.length <= 1) return;
+    const next = jobs.filter((j) => j.id !== id);
+    setJobs(next); persist({ jobs: next });
+    if (selectedJobId === id) setSelectedJobId(next[0].id);
+  };
+
+  const addEntry = () => {
+    setError("");
+    const job = jobs.find((j) => j.id === selectedJobId) || jobs[0];
+    let h = 1, pay = 0;
+    if (type === "day") pay = job.dayRate;
+    else if (type === "halfday") { h = 0.5; pay = job.dayRate / 2; }
+    else {
+      if (hoursMode === "range") {
+        const diff = (timeToMin(endTime) - timeToMin(startTime)) / 60;
+        if (!diff || diff <= 0) { setError(t.errRange); return; }
+        h = diff;
+      } else {
+        h = parseFloat(hours);
+        if (!h || h <= 0) { setError(t.errHours); return; }
+      }
+      pay = h * job.hourRate;
+    }
+    const entry = { id: uid(), date, jobId: job.id, jobName: job.name, type, amount: h, pay, note: note.trim(), location: location.trim(), paid };
+    const next = [...entries, entry];
+    setEntries(next); persist({ entries: next });
+    setHours(""); setNote(""); setLocation(""); setPaid(true);
+  };
+  const deleteEntry = (id) => { const next = entries.filter((e) => e.id !== id); setEntries(next); persist({ entries: next }); };
+  const markEntryPaid = (id) => {
+    const next = entries.map((e) => (e.id === id ? { ...e, paid: true } : e));
+    setEntries(next); persist({ entries: next });
+  };
+
+  const addExpense = () => {
+    const a = parseFloat(expAmount);
+    if (!a || a <= 0) return;
+    const exp = { id: uid(), date: expDate, amount: a, note: expNote.trim() };
+    const next = [...expenses, exp]; setExpenses(next); persist({ expenses: next }); setExpAmount(""); setExpNote("");
+  };
+  const deleteExpense = (id) => { const next = expenses.filter((e) => e.id !== id); setExpenses(next); persist({ expenses: next }); };
+
+  const exportAll = () => {
+    const data = { jobs, entries, expenses, goal, lang, currency, reminderOn, theme, exportedAt: new Date().toISOString() };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = `kasbi-backup-${todayISO()}.json`;
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  };
+  const importFile = (file) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const p = JSON.parse(reader.result);
+        if (p.jobs) setJobs(p.jobs);
+        if (p.entries) setEntries(p.entries);
+        if (p.expenses) setExpenses(p.expenses);
+        if (typeof p.goal === "number") setGoal(p.goal);
+        persist({ jobs: p.jobs, entries: p.entries, expenses: p.expenses, goal: p.goal });
+      } catch (e) { console.error(e); }
+    };
+    reader.readAsText(file);
+  };
+
+  const monthEntries = useMemo(() => entries
+    .filter((e) => { const d = new Date(e.date + "T00:00:00"); return d.getFullYear() === cursor.y && d.getMonth() === cursor.m && (filter === "all" || e.type === filter); })
+    .sort((a, b) => (a.date < b.date ? 1 : -1)), [entries, cursor, filter]);
+
+  const monthExpenses = useMemo(() => expenses
+    .filter((e) => { const d = new Date(e.date + "T00:00:00"); return d.getFullYear() === cursor.y && d.getMonth() === cursor.m; })
+    .sort((a, b) => (a.date < b.date ? 1 : -1)), [expenses, cursor]);
+
+  const totals = useMemo(() => {
+    let pay = 0, days = 0, hrs = 0, dayPay = 0, hourPay = 0;
+    for (const e of entries.filter((e) => { const d = new Date(e.date + "T00:00:00"); return d.getFullYear() === cursor.y && d.getMonth() === cursor.m; })) {
+      pay += e.pay;
+      if (e.type === "hours") { hrs += e.amount; hourPay += e.pay; }
+      else { days += e.type === "halfday" ? 0.5 : 1; dayPay += e.pay; }
+    }
+    const expTotal = monthExpenses.reduce((s, e) => s + e.amount, 0);
+    return { pay, days, hrs, dayPay, hourPay, expTotal, net: pay - expTotal };
+  }, [entries, cursor, monthExpenses]);
+
+  const prevTotal = useMemo(() => {
+    let m = cursor.m - 1, y = cursor.y; if (m < 0) { m = 11; y -= 1; }
+    return entries.filter((e) => { const d = new Date(e.date + "T00:00:00"); return d.getFullYear() === y && d.getMonth() === m; }).reduce((s, e) => s + e.pay, 0);
+  }, [entries, cursor]);
+
+  const comparison = useMemo(() => {
+    if (prevTotal <= 0) return null;
+    const diff = totals.pay - prevTotal, pct = Math.round((diff / prevTotal) * 100);
+    return { pct: Math.abs(pct), dir: pct > 0 ? "up" : pct < 0 ? "down" : "same" };
+  }, [totals.pay, prevTotal]);
+
+  const chartData = useMemo(() => {
+    const out = [];
+    if (chartMode === "year") {
+      for (let m = 0; m < 12; m++) {
+        const label = new Intl.DateTimeFormat(locale, { month: "short" }).format(new Date(cursor.y, m, 1));
+        const key = monthKey(cursor.y, m);
+        const total = entries.filter((e) => e.date.slice(0, 7) === key).reduce((s, e) => s + e.pay, 0);
+        out.push({ label, total: Math.round(total) });
+      }
+    } else {
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date(cursor.y, cursor.m - i, 1);
+        const key = monthKey(d.getFullYear(), d.getMonth());
+        const label = new Intl.DateTimeFormat(locale, { month: "short" }).format(d);
+        const total = entries.filter((e) => e.date.slice(0, 7) === key).reduce((s, e) => s + e.pay, 0);
+        out.push({ label, total: Math.round(total) });
+      }
+    }
+    return out;
+  }, [entries, cursor, locale, chartMode]);
+
+  const yearTotal = useMemo(() => chartData.reduce((s, d) => s + d.total, 0), [chartData]);
+  const debts = useMemo(() => entries.filter((e) => e.paid === false).sort((a, b) => (a.date < b.date ? 1 : -1)), [entries]);
+  const debtsTotal = useMemo(() => debts.reduce((s, e) => s + e.pay, 0), [debts]);
+
+  const archiveMonths = useMemo(() => {
+    const map = new Map();
+    for (const e of entries) {
+      const key = e.date.slice(0, 7);
+      if (key === monthKey(cursor.y, cursor.m)) continue;
+      map.set(key, (map.get(key) || 0) + e.pay);
+    }
+    return [...map.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 12);
+  }, [entries, cursor]);
+
+  const searchResults = useMemo(() => {
+    if (!query.trim()) return null;
+    const q = query.trim().toLowerCase();
+    return entries
+      .filter((e) => (e.note || "").toLowerCase().includes(q) || (e.location || "").toLowerCase().includes(q) || (e.jobName || "").toLowerCase().includes(q))
+      .sort((a, b) => (a.date < b.date ? 1 : -1))
+      .slice(0, 50);
+  }, [entries, query]);
+
+  const changeMonth = (delta) => setCursor((c) => { let m = c.m + delta, y = c.y; if (m < 0) { m = 11; y -= 1; } if (m > 11) { m = 0; y += 1; } return { y, m }; });
+  const changeYear = (delta) => setCursor((c) => ({ ...c, y: c.y + delta }));
+  const jumpToMonth = (key) => { const [y, m] = key.split("-").map(Number); setCursor({ y, m: m - 1 }); setTab("home"); };
+
+  const monthLabel = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(new Date(cursor.y, cursor.m, 1));
+  const goalPct = goal > 0 ? Math.min(100, (totals.pay / goal) * 100) : 0;
+
+  const exportExcel = () => {
+    const rows = monthEntries.map((e) => {
+      const d = new Date(e.date + "T00:00:00");
+      return {
+        Date: e.date, Day: new Intl.DateTimeFormat(locale, { weekday: "long" }).format(d),
+        Job: e.jobName || t.defaultJobName,
+        Type: e.type === "day" ? t.entryDayLabel : e.type === "halfday" ? t.halfDayBtn : t.entryHoursLabel,
+        Amount: e.type === "hours" ? e.amount : "-", Pay: e.pay, Currency: currency,
+        Paid: e.paid === false ? t.unpaidLabel : t.paidLabel, Location: e.location || "", Note: e.note || "",
+      };
+    });
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, monthLabel.slice(0, 31));
+    XLSX.writeFile(wb, `kasbi-${monthKey(cursor.y, cursor.m)}.xlsx`);
+  };
+  const exportPrint = () => window.print();
+
+  if (!loaded) {
+    return (
+      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: THEME.light.bg }}>
+        <p style={{ color: THEME.light.ink }}>{t.loading}</p>
+      </div>
+    );
+  }
+
+  const inputStyle = { width: "100%", padding: "10px 12px", border: `1.5px solid ${C.border}`, borderRadius: 12, background: C.card2, color: C.ink, fontSize: 14, outline: "none" };
+  const sectionTitle = { fontSize: 13.5, fontWeight: 800, margin: "0 0 12px", display: "flex", alignItems: "center", gap: 6, color: C.ink };
+  const card = { background: C.card, border: `1px solid ${C.border}`, borderRadius: 18, boxShadow: C.shadow };
+  const pillBtn = (active, color) => ({
+    padding: "10px 0", borderRadius: 12, border: `1.5px solid ${active ? color : C.border}`,
+    background: active ? color : "transparent", color: active ? "#fff" : C.ink,
+    fontWeight: 700, fontSize: 13, display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+  });
+
+  if (pin && !unlocked) {
+    return (
+      <div dir={dir} style={{ minHeight: "100vh", background: C.bg, color: C.ink, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 24 }}>
+        <div style={{ width: 60, height: 60, borderRadius: 18, background: GOLD_SOFT, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 18, fontSize: 26 }}>🔒</div>
+        <h1 style={{ fontSize: 20, fontWeight: 900, margin: "0 0 6px" }}>{t.appName}</h1>
+        <p style={{ fontSize: 13, color: C.muted, margin: "0 0 22px" }}>{t.pinEnterTitle}</p>
+        <div style={{ display: "flex", gap: 12, marginBottom: 22 }}>
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} style={{ width: 14, height: 14, borderRadius: "50%", background: i < pinEntry.length ? GOLD : "transparent", border: `2px solid ${pinError ? RED : GOLD}` }} />
+          ))}
+        </div>
+        {pinError && <p style={{ color: RED, fontSize: 12.5, marginTop: -14, marginBottom: 14 }}>{pinError}</p>}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 64px)", gap: 14 }}>
+          {["1","2","3","4","5","6","7","8","9"].map((d) => (
+            <button key={d} onClick={() => pressKey(d)} style={{ width: 64, height: 64, borderRadius: "50%", border: `1.5px solid ${C.border}`, background: C.card, color: C.ink, fontSize: 20, fontWeight: 700 }}>{d}</button>
+          ))}
+          <div />
+          <button onClick={() => pressKey("0")} style={{ width: 64, height: 64, borderRadius: "50%", border: `1.5px solid ${C.border}`, background: C.card, color: C.ink, fontSize: 20, fontWeight: 700 }}>0</button>
+          <button onClick={backspaceKey} style={{ width: 64, height: 64, borderRadius: "50%", border: "none", background: "transparent", color: C.muted, fontSize: 20 }}>⌫</button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div dir={dir} style={{ minHeight: "100vh", background: C.bg, color: C.ink, paddingBottom: 86 }}>
+      <style>{`
+        input:focus, select:focus { border-color: ${GOLD} !important; }
+        input::placeholder { color: ${C.muted}; }
+        @media print { .no-print { display: none !important; } body { background: #fff; } }
+      `}</style>
+
+      {toast && (
+        <div className="no-print" style={{ background: GOLD, color: "#fff", padding: "9px 16px", fontSize: 12.5, textAlign: "center", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+          🔔 {toast}
+        </div>
+      )}
+
+      <header className="no-print" style={{ padding: "26px 18px 20px" }}>
+        <div style={{ maxWidth: 480, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div style={{ width: 40, height: 40, borderRadius: 12, background: `linear-gradient(135deg, ${GOLD}, #F2A33D)`, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 12px rgba(232,89,12,.35)", color: "#fff", fontWeight: 900, fontSize: 17 }}>K</div>
+            <div>
+              <h1 style={{ margin: 0, fontSize: 19, fontWeight: 900 }}>{t.appName}</h1>
+              <p style={{ margin: 0, color: C.muted, fontSize: 11.5 }}>{t.tagline}</p>
+            </div>
+          </div>
+          <button onClick={() => updateTheme(theme === "light" ? "dark" : "light")} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 10, padding: "8px 10px", color: C.ink, fontSize: 15 }}>
+            {theme === "light" ? "🌙" : "☀️"}
+          </button>
+        </div>
+      </header>
+
+      <main style={{ maxWidth: 480, margin: "0 auto", padding: "0 16px" }}>
+
+        {tab === "home" && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <div style={{ ...card, padding: "22px 18px", textAlign: "center" }}>
+              <div className="no-print" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
+                <button onClick={() => changeMonth(-1)} style={{ background: "none", border: "none", color: C.ink, fontSize: 20 }}>{dir === "rtl" ? "›" : "‹"}</button>
+                <span style={{ fontWeight: 800, fontSize: 15, textTransform: "capitalize" }}>{monthLabel}</span>
+                <button onClick={() => changeMonth(1)} style={{ background: "none", border: "none", color: C.ink, fontSize: 20 }}>{dir === "rtl" ? "‹" : "›"}</button>
+              </div>
+
+              <div style={{ fontSize: 11.5, color: C.muted, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase", marginBottom: 4 }}>{t.netLabel}</div>
+              <div style={{ fontSize: 42, fontWeight: 900, lineHeight: 1, marginBottom: 4, background: `linear-gradient(135deg, ${C.ink}, ${GOLD})`, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
+                {fmt(totals.net)} <span style={{ fontSize: 18 }}>{curSymbol}</span>
+              </div>
+              {totals.expTotal > 0 && <div style={{ fontSize: 12, color: C.muted, marginBottom: 8 }}>{t.grossLabel}: {fmt(totals.pay)} {curSymbol}</div>}
+
+              {comparison && (
+                <div style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, fontWeight: 700, padding: "4px 10px", borderRadius: 20, background: comparison.dir === "up" ? TEAL_SOFT : comparison.dir === "down" ? RED_SOFT : C.card2, color: comparison.dir === "up" ? TEAL : comparison.dir === "down" ? RED : C.muted, marginBottom: 14 }}>
+                  {comparison.pct}% {comparison.dir === "up" ? t.vsUp : comparison.dir === "down" ? t.vsDown : t.vsSame} {t.vsPrev}
+                </div>
+              )}
+
+              <div style={{ display: "flex", justifyContent: "center", gap: 10 }}>
+                <div style={{ flex: 1, background: C.card2, borderRadius: 14, padding: "10px 8px" }}>
+                  <div style={{ fontSize: 14, marginBottom: 4 }}>☀️</div>
+                  <div style={{ fontSize: 15, fontWeight: 800 }}>{fmt(totals.days)}</div>
+                  <div style={{ fontSize: 10.5, color: C.muted }}>{t.daysWorked}</div>
+                </div>
+                <div style={{ flex: 1, background: C.card2, borderRadius: 14, padding: "10px 8px" }}>
+                  <div style={{ fontSize: 14, marginBottom: 4 }}>⏱️</div>
+                  <div style={{ fontSize: 15, fontWeight: 800 }}>{fmt(totals.hrs)}</div>
+                  <div style={{ fontSize: 10.5, color: C.muted }}>{t.hoursWorked}</div>
+                </div>
+                <div style={{ flex: 1, background: C.card2, borderRadius: 14, padding: "10px 8px" }}>
+                  <div style={{ fontSize: 14, marginBottom: 4 }}>💵</div>
+                  <div style={{ fontSize: 15, fontWeight: 800 }}>{fmt(totals.days ? totals.dayPay / totals.days : 0)}</div>
+                  <div style={{ fontSize: 10.5, color: C.muted }}>{t.avgDay}</div>
+                </div>
+              </div>
+
+              {goal > 0 && (
+                <div style={{ marginTop: 16, textAlign: dir === "rtl" ? "right" : "left" }}>
+                  <div style={{ height: 9, borderRadius: 5, background: C.card2, overflow: "hidden" }}>
+                    <div style={{ height: "100%", width: `${goalPct}%`, background: goalPct >= 100 ? TEAL : `linear-gradient(90deg, ${GOLD}, #F2A33D)`, transition: "width .3s" }} />
+                  </div>
+                  <div style={{ fontSize: 11.5, color: C.muted, marginTop: 6, display: "flex", justifyContent: "space-between" }}>
+                    <span>🎯 {t.goalTitle}: {fmt(goal)} {curSymbol}</span>
+                    <span>{goalPct >= 100 ? t.goalReached : `${t.goalRemaining} ${fmt(Math.max(0, goal - totals.pay))}`}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div style={{ ...card, padding: 18 }} className="no-print">
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
+                <div style={{ ...sectionTitle, margin: 0 }}>📊 {t.chartTitle}</div>
+                <div style={{ display: "flex", gap: 4, background: C.card2, borderRadius: 10, padding: 3 }}>
+                  <button onClick={() => setChartMode("sixm")} style={{ padding: "4px 10px", borderRadius: 8, border: "none", fontSize: 11, fontWeight: 700, background: chartMode === "sixm" ? C.card : "transparent", color: chartMode === "sixm" ? GOLD : C.muted }}>{t.chartMode6m}</button>
+                  <button onClick={() => setChartMode("year")} style={{ padding: "4px 10px", borderRadius: 8, border: "none", fontSize: 11, fontWeight: 700, background: chartMode === "year" ? C.card : "transparent", color: chartMode === "year" ? GOLD : C.muted }}>{t.chartModeYear}</button>
+                </div>
+              </div>
+              {chartMode === "year" && (
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 10 }}>
+                  <button onClick={() => changeYear(-1)} style={{ background: "none", border: "none", color: C.ink, fontSize: 16 }}>{dir === "rtl" ? "›" : "‹"}</button>
+                  <span style={{ fontSize: 12, fontWeight: 700 }}>{t.yearTotal}: {fmt(yearTotal)} {curSymbol}</span>
+                  <button onClick={() => changeYear(1)} style={{ background: "none", border: "none", color: C.ink, fontSize: 16 }}>{dir === "rtl" ? "‹" : "›"}</button>
+                </div>
+              )}
+              <SimpleBarChart data={chartData} muted={C.muted} symbol={curSymbol} />
+            </div>
+          </div>
+        )}
+
+        {tab === "add" && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <div style={{ ...card, padding: 18 }}>
+              {jobs.length > 1 && (
+                <select value={selectedJobId} onChange={(e) => setSelectedJobId(e.target.value)} style={{ ...inputStyle, marginBottom: 12 }}>
+                  {jobs.map((j) => <option key={j.id} value={j.id}>{jobName(j)}</option>)}
+                </select>
+              )}
+              <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+                <button onClick={() => setType("day")} style={{ ...pillBtn(type === "day", GOLD), flex: 1 }}>☀️ {t.dayFullBtn}</button>
+                <button onClick={() => setType("halfday")} style={{ ...pillBtn(type === "halfday", VIOLET), flex: 1 }}>🌤️ {t.halfDayBtn}</button>
+                <button onClick={() => setType("hours")} style={{ ...pillBtn(type === "hours", TEAL), flex: 1 }}>⏱️ {t.hoursBtn}</button>
+              </div>
+
+              {type === "hours" && (
+                <div style={{ display: "flex", gap: 4, background: C.card2, borderRadius: 10, padding: 3, marginBottom: 10, width: "fit-content" }}>
+                  <button onClick={() => setHoursMode("manual")} style={{ padding: "5px 10px", borderRadius: 8, border: "none", fontSize: 11, fontWeight: 700, background: hoursMode === "manual" ? C.card : "transparent", color: hoursMode === "manual" ? TEAL : C.muted }}>{t.hoursModeManual}</button>
+                  <button onClick={() => setHoursMode("range")} style={{ padding: "5px 10px", borderRadius: 8, border: "none", fontSize: 11, fontWeight: 700, background: hoursMode === "range" ? C.card : "transparent", color: hoursMode === "range" ? TEAL : C.muted }}>{t.hoursModeRange}</button>
+                </div>
+              )}
+
+              <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+                <input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={{ ...inputStyle, flex: 1.3 }} />
+                {type === "hours" && hoursMode === "manual" && <input type="number" placeholder={t.hoursPh} value={hours} onChange={(e) => setHours(e.target.value)} style={{ ...inputStyle, flex: 1 }} />}
+              </div>
+              {type === "hours" && hoursMode === "range" && (
+                <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+                  <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} style={{ ...inputStyle, flex: 1 }} />
+                  <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} style={{ ...inputStyle, flex: 1 }} />
+                </div>
+              )}
+
+              <input placeholder={t.locationPh} value={location} onChange={(e) => setLocation(e.target.value)} style={{ ...inputStyle, marginBottom: 10 }} />
+              <input placeholder={t.notePh} value={note} onChange={(e) => setNote(e.target.value)} style={{ ...inputStyle, marginBottom: 10 }} />
+
+              <div style={{ display: "flex", gap: 8, marginBottom: 4 }}>
+                <button onClick={() => setPaid(true)} style={{ ...pillBtn(paid, TEAL), flex: 1 }}>✅ {t.paidLabel}</button>
+                <button onClick={() => setPaid(false)} style={{ ...pillBtn(!paid, RED), flex: 1 }}>⚠️ {t.unpaidLabel}</button>
+              </div>
+
+              {error && <p style={{ color: RED, fontSize: 12.5, margin: "8px 0 0" }}>{error}</p>}
+
+              <button onClick={addEntry} style={{ width: "100%", marginTop: 12, padding: "13px 0", background: `linear-gradient(135deg, ${GOLD}, #F2A33D)`, color: "#fff", border: "none", borderRadius: 12, fontWeight: 800, fontSize: 14.5, boxShadow: "0 6px 16px rgba(232,89,12,.3)" }}>
+                + {t.addBtn}
+              </button>
+            </div>
+
+            <div style={{ ...card, padding: 18 }}>
+              <div style={sectionTitle}>🧾 {t.expensesTitle}</div>
+              <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+                <input type="date" value={expDate} onChange={(e) => setExpDate(e.target.value)} style={{ ...inputStyle, flex: 1.2 }} />
+                <input type="number" placeholder={t.expenseAmountPh} value={expAmount} onChange={(e) => setExpAmount(e.target.value)} style={{ ...inputStyle, flex: 1 }} />
+              </div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <input placeholder={t.expenseNotePh} value={expNote} onChange={(e) => setExpNote(e.target.value)} style={{ ...inputStyle, flex: 1 }} />
+                <button onClick={addExpense} style={{ padding: "0 16px", borderRadius: 12, border: "none", background: RED, color: "#fff", fontSize: 13, fontWeight: 700 }}>{t.addExpense}</button>
+              </div>
+              {monthExpenses.length > 0 && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 2, marginTop: 12 }}>
+                  {monthExpenses.map((ex) => (
+                    <div key={ex.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 12.5, padding: "8px 2px", borderTop: `1px solid ${C.border}` }}>
+                      <span style={{ color: C.muted }}>{ex.date.slice(5)} {ex.note && `· ${ex.note}`}</span>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <span style={{ fontWeight: 700, color: RED }}>-{fmt(ex.amount)} {curSymbol}</span>
+                        <button onClick={() => deleteExpense(ex.id)} style={{ background: "none", border: "none", color: RED, fontSize: 14 }}>🗑️</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {tab === "records" && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <div style={{ position: "relative" }}>
+              <span style={{ position: "absolute", top: 11, [dir === "rtl" ? "right" : "left"]: 12, fontSize: 14 }}>🔍</span>
+              <input placeholder={t.searchPh} value={query} onChange={(e) => setQuery(e.target.value)} style={{ ...inputStyle, padding: dir === "rtl" ? "10px 36px 10px 12px" : "10px 12px 10px 36px" }} />
+            </div>
+
+            {searchResults ? (
+              <div>
+                <h2 style={{ fontSize: 13, color: C.muted, fontWeight: 700, margin: "0 0 8px 4px" }}>{t.searchTitle} ({searchResults.length})</h2>
+                {searchResults.length === 0 ? (
+                  <div style={{ ...card, padding: 22, textAlign: "center", color: C.muted, fontSize: 13 }}>{t.noResults}</div>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    {searchResults.map((e) => (
+                      <div key={e.id} style={{ ...card, padding: "12px 14px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                        <div>
+                          <div style={{ fontSize: 13.5, fontWeight: 700 }}>{e.date}</div>
+                          <div style={{ fontSize: 11.5, color: C.muted }}>{e.jobName || t.defaultJobName}{e.location && ` · 📍 ${e.location}`}{e.note && ` · ${e.note}`}</div>
+                        </div>
+                        <span style={{ fontWeight: 800, fontSize: 14 }}>{fmt(e.pay)} {curSymbol}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {[["all", t.filterAll], ["day", t.filterDays], ["halfday", t.filterHalf], ["hours", t.filterHours]].map(([k, label]) => (
+                    <button key={k} onClick={() => setFilter(k)} style={{ padding: "6px 13px", borderRadius: 20, fontSize: 12, fontWeight: 700, border: `1.5px solid ${filter === k ? GOLD : C.border}`, background: filter === k ? GOLD : "transparent", color: filter === k ? "#fff" : C.muted }}>{label}</button>
+                  ))}
+                </div>
+
+                <div>
+                  <h2 style={{ fontSize: 13, color: C.muted, fontWeight: 700, margin: "4px 0 8px 4px" }}>{t.recordTitle}</h2>
+                  {monthEntries.length === 0 ? (
+                    <div style={{ ...card, padding: 24, textAlign: "center", color: C.muted, fontSize: 13.5 }}>{t.emptyRecord}</div>
+                  ) : (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                      {monthEntries.map((e) => {
+                        const d = new Date(e.date + "T00:00:00");
+                        const weekday = new Intl.DateTimeFormat(locale, { weekday: "long" }).format(d);
+                        const iconEmoji = e.type === "hours" ? "⏱️" : e.type === "halfday" ? "🌤️" : "☀️";
+                        const iconBg = e.type === "day" ? GOLD_SOFT : e.type === "halfday" ? VIOLET_SOFT : TEAL_SOFT;
+                        return (
+                          <div key={e.id} style={{ ...card, padding: "12px 14px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                              <div className="no-print" style={{ width: 36, height: 36, borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", background: iconBg, fontSize: 15 }}>{iconEmoji}</div>
+                              <div>
+                                <div style={{ fontSize: 14, fontWeight: 700, textTransform: "capitalize", display: "flex", alignItems: "center", gap: 6 }}>
+                                  {weekday} {d.getDate()}
+                                  {e.paid === false && <span style={{ fontSize: 9.5, fontWeight: 800, color: RED, background: RED_SOFT, padding: "1px 6px", borderRadius: 8 }}>{t.unpaidLabel}</span>}
+                                </div>
+                                <div style={{ fontSize: 11.5, color: C.muted }}>
+                                  {jobs.length > 1 && `${e.jobName || t.defaultJobName} · `}
+                                  {e.type === "day" ? t.entryDayLabel : e.type === "halfday" ? t.halfDayBtn : `${fmt(e.amount)} ${t.entryHoursLabel}`}
+                                  {e.location && ` · 📍 ${e.location}`}{e.note && ` · ${e.note}`}
+                                </div>
+                              </div>
+                            </div>
+                            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                              <span style={{ fontWeight: 800, fontSize: 15 }}>{fmt(e.pay)} {curSymbol}</span>
+                              <button onClick={() => deleteEntry(e.id)} className="no-print" style={{ background: "none", border: "none", color: RED, fontSize: 15 }}>🗑️</button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div style={{ ...card, padding: 18 }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+                    <div style={{ ...sectionTitle, margin: 0 }}>⚠️ {t.debtsTitle}</div>
+                    {debtsTotal > 0 && <span style={{ fontSize: 12.5, fontWeight: 800, color: RED }}>{fmt(debtsTotal)} {curSymbol}</span>}
+                  </div>
+                  {debts.length === 0 ? (
+                    <p style={{ fontSize: 12.5, color: C.muted, margin: 0 }}>{t.debtsEmpty}</p>
+                  ) : (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                      {debts.map((e) => (
+                        <div key={e.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 12.5, padding: "8px 2px", borderTop: `1px solid ${C.border}` }}>
+                          <span style={{ color: C.muted }}>{e.date} {e.location && `· 📍 ${e.location}`}{e.note && ` · ${e.note}`}</span>
+                          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                            <span style={{ fontWeight: 700 }}>{fmt(e.pay)} {curSymbol}</span>
+                            <button onClick={() => markEntryPaid(e.id)} style={{ padding: "3px 9px", borderRadius: 8, border: `1px solid ${TEAL}`, background: "transparent", color: TEAL, fontSize: 10.5, fontWeight: 700 }}>{t.markPaid}</button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div style={{ ...card, padding: 18 }}>
+                  <div style={sectionTitle}>🗄️ {t.archiveTitle}</div>
+                  {archiveMonths.length === 0 ? (
+                    <p style={{ fontSize: 12.5, color: C.muted, margin: 0 }}>{t.archiveEmpty}</p>
+                  ) : (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                      {archiveMonths.map(([key, total]) => {
+                        const [y, m] = key.split("-").map(Number);
+                        const label = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(new Date(y, m - 1, 1));
+                        return (
+                          <button key={key} onClick={() => jumpToMonth(key)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 2px", borderTop: `1px solid ${C.border}`, background: "none", border: "none", textAlign: dir === "rtl" ? "right" : "left", color: C.ink }}>
+                            <span style={{ fontSize: 13, textTransform: "capitalize" }}>{label}</span>
+                            <span style={{ fontSize: 13, fontWeight: 800, color: GOLD }}>{fmt(total)} {curSymbol}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {tab === "settings" && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <div style={{ ...card, padding: 18 }}>
+              <div style={sectionTitle}>{t.language}</div>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 16 }}>
+                {LANGS.map((l) => (
+                  <button key={l} onClick={() => updateLang(l)} style={{ padding: "7px 14px", borderRadius: 20, fontSize: 13, fontWeight: 700, border: `1.5px solid ${lang === l ? GOLD : C.border}`, background: lang === l ? GOLD : "transparent", color: lang === l ? "#fff" : C.ink }}>{LANG_LABELS[l]}</button>
+                ))}
+              </div>
+              <div style={sectionTitle}>{t.currency}</div>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                {Object.keys(CURRENCIES).map((c) => (
+                  <button key={c} onClick={() => updateCurrency(c)} style={{ padding: "7px 14px", borderRadius: 20, fontSize: 13, fontWeight: 700, border: `1.5px solid ${currency === c ? TEAL : C.border}`, background: currency === c ? TEAL : "transparent", color: currency === c ? "#fff" : C.ink }}>{c} ({CURRENCIES[c].symbol})</button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ ...card, padding: 18 }}>
+              <div style={sectionTitle}>💼 {t.jobsTitle}</div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                {jobs.map((j) => (
+                  <div key={j.id} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                    <input value={jobName(j)} onChange={(e) => updateJob(j.id, { name: e.target.value })} style={{ ...inputStyle, flex: 1.4 }} />
+                    <input type="number" value={j.dayRate} onChange={(e) => updateJob(j.id, { dayRate: parseFloat(e.target.value) || 0 })} title={t.dayRate} style={{ ...inputStyle, flex: 1 }} />
+                    <input type="number" value={j.hourRate} onChange={(e) => updateJob(j.id, { hourRate: parseFloat(e.target.value) || 0 })} title={t.hourRate} style={{ ...inputStyle, flex: 1 }} />
+                    {jobs.length > 1 && <button onClick={() => deleteJob(j.id)} style={{ background: "none", border: "none", color: RED, fontSize: 15 }}>🗑️</button>}
+                  </div>
+                ))}
+                <div style={{ display: "flex", gap: 6 }}>
+                  <input placeholder={t.jobNamePh} value={newJobName} onChange={(e) => setNewJobName(e.target.value)} style={{ ...inputStyle, flex: 1 }} />
+                  <button onClick={addJob} style={{ padding: "0 14px", borderRadius: 12, border: "none", background: GOLD, color: "#fff", fontSize: 13, fontWeight: 700 }}>{t.addJob}</button>
+                </div>
+              </div>
+            </div>
+
+            <div style={{ ...card, padding: 18 }}>
+              <div style={sectionTitle}>🎯 {t.goalTitle}</div>
+              <input type="number" placeholder={t.goalPh} value={goal || ""} onChange={(e) => updateGoal(parseFloat(e.target.value) || 0)} style={inputStyle} />
+            </div>
+
+            <div style={{ ...card, padding: 18, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <div style={{ paddingInlineEnd: 10 }}>
+                <div style={{ fontSize: 13.5, fontWeight: 700 }}>{t.reminderTitle}</div>
+                <div style={{ fontSize: 11.5, color: C.muted, marginTop: 2 }}>{t.reminderDesc}</div>
+              </div>
+              <button onClick={toggleReminder} style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 20, border: `1.5px solid ${reminderOn ? GOLD : C.border}`, background: reminderOn ? GOLD : "transparent", color: reminderOn ? "#fff" : C.ink, fontSize: 12.5, fontWeight: 700 }}>
+                {reminderOn ? "🔔" : "🔕"} {reminderOn ? t.reminderOn : t.reminderOff}
+              </button>
+            </div>
+
+            <div style={{ ...card, padding: 18 }}>
+              <div style={sectionTitle}>{pin ? "🔒" : "🔓"} {t.pinTitle}</div>
+              {pin ? (
+                <button onClick={removePin} style={{ padding: "9px 16px", borderRadius: 12, border: `1.5px solid ${RED}`, background: "transparent", color: RED, fontSize: 13, fontWeight: 700 }}>{t.pinRemoveBtn}</button>
+              ) : (
+                <div>
+                  <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+                    <input type="password" inputMode="numeric" maxLength={4} placeholder={t.pinPh} value={pinNew} onChange={(e) => setPinNew(e.target.value.replace(/\D/g, "").slice(0, 4))} style={{ ...inputStyle, flex: 1 }} />
+                    <input type="password" inputMode="numeric" maxLength={4} placeholder={t.pinConfirmPh} value={pinConfirm} onChange={(e) => setPinConfirm(e.target.value.replace(/\D/g, "").slice(0, 4))} style={{ ...inputStyle, flex: 1 }} />
+                  </div>
+                  {pinError && <p style={{ color: RED, fontSize: 12, margin: "0 0 8px" }}>{pinError}</p>}
+                  <button onClick={setNewPin} style={{ padding: "9px 16px", borderRadius: 12, border: "none", background: GOLD, color: "#fff", fontSize: 13, fontWeight: 700 }}>{t.pinSetBtn}</button>
+                </div>
+              )}
+            </div>
+
+            <div style={{ ...card, padding: 18 }}>
+              <div style={sectionTitle}>{t.backupTitle}</div>
+              <p style={{ fontSize: 11, color: C.muted, margin: "-6px 0 12px" }}>{t.offlineNote}</p>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button onClick={exportAll} style={{ flex: 1, padding: "10px 0", borderRadius: 12, border: `1.5px solid ${C.border}`, background: "transparent", color: C.ink, fontSize: 12.5, fontWeight: 700 }}>⬇️ {t.backupExport}</button>
+                <button onClick={() => fileInputRef.current?.click()} style={{ flex: 1, padding: "10px 0", borderRadius: 12, border: `1.5px solid ${C.border}`, background: "transparent", color: C.ink, fontSize: 12.5, fontWeight: 700 }}>⬆️ {t.backupImport}</button>
+                <input ref={fileInputRef} type="file" accept="application/json" style={{ display: "none" }} onChange={(e) => e.target.files[0] && importFile(e.target.files[0])} />
+              </div>
+            </div>
+
+            <div style={{ ...card, padding: 18 }}>
+              <div style={sectionTitle}>{t.exportTitle}</div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button onClick={exportExcel} style={{ ...pillBtn(false, TEAL), flex: 1, borderColor: TEAL, color: TEAL }}>⬇️ {t.exportExcel}</button>
+                <button onClick={exportPrint} style={{ ...pillBtn(false, C.ink), flex: 1, borderColor: C.ink, color: C.ink }}>🖨️ {t.exportPrint}</button>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+
+      <nav className="no-print" style={{ position: "fixed", bottom: 0, insetInlineStart: 0, insetInlineEnd: 0, background: C.card, borderTop: `1px solid ${C.border}`, display: "flex", padding: "8px 8px calc(8px + env(safe-area-inset-bottom))", zIndex: 10 }}>
+        {[
+          ["home", t.tabHome, "🏠"],
+          ["add", t.tabAdd, "➕"],
+          ["records", t.tabRecords, "📋"],
+          ["settings", t.tabSettings, "⚙️"],
+        ].map(([key, label, icon]) => (
+          <button key={key} onClick={() => setTab(key)} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 3, padding: "6px 0", background: "none", border: "none", color: tab === key ? GOLD : C.muted }}>
+            <span style={{ fontSize: 18 }}>{icon}</span>
+            <span style={{ fontSize: 10.5, fontWeight: tab === key ? 800 : 600 }}>{label}</span>
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(<Kasbi />);
+document.getElementById("root").dataset.loaded = "true";
+</script>
+</body>
+</html>
